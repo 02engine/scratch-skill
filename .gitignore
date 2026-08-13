@@ -1,0 +1,7 @@
+node_modules/
+.scratch-build/
+dist/
+*.tmp
+*.bak
+reports/
+

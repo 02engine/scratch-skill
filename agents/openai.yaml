@@ -1,0 +1,4 @@
+interface:
+  display_name: "Scratch Skill"
+  short_description: "Build, sync, and test Scratch projects"
+  default_prompt: "Use $scratch-skill to build, synchronize, validate, and test this Scratch project."

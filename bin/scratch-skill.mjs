@@ -1,0 +1,120 @@
+#!/usr/bin/env node
+import path from "node:path";
+import { loadProject } from "../src/config/load.js";
+import { ScratchSkillError } from "../src/project/errors.js";
+import {
+  blockDescribe, blockSearch, buildProject, cleanProject, diffProject, exportProject, extensionInspect, extensionRegister, getStatus, listAssets, listTargets,
+  addTarget, diagnosticsProject, importProject, initProject, inspectProject, mergeProject, performanceProject, pullProject, removeTarget, resolveConflict,
+  roundtripProject, runProject, testProject, validateProject
+} from "../src/commands/core.js";
+
+const argv = process.argv.slice(2);
+const positionals = [];
+const options = {};
+for (let index = 0; index < argv.length; index += 1) {
+  const value = argv[index];
+  if (!value.startsWith("--")) { positionals.push(value); continue; }
+  const [key, inline] = value.slice(2).split("=", 2);
+  if (inline !== undefined) options[key] = inline;
+  else if (argv[index + 1] && !argv[index + 1].startsWith("--")) options[key] = argv[++index];
+  else options[key] = true;
+}
+
+const json = options.json === true;
+const command = positionals.shift();
+const help = `scratch-skill <command> [options]
+
+Project:  init, import, inspect, status, clean
+Build:    build, validate, roundtrip, export
+Catalog:  blocks search <query>, blocks describe <opcode>
+
+Common options:
+  --project <path>   Project directory or scratch.project.json
+  --json             Emit a stable JSON envelope
+`;
+
+const print = result => {
+  if (json) process.stdout.write(`${JSON.stringify({ ok: true, command, result }, null, 2)}\n`);
+  else if (typeof result === "string") process.stdout.write(`${result}\n`);
+  else process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+};
+
+const projectPath = () => options.project || process.cwd();
+
+try {
+  let result;
+  if (!command || command === "help" || options.help) result = help;
+  else if (command === "init") result = await initProject({ directory: positionals[0] || options.project, name: options.name });
+  else if (command === "import") {
+    const sb3 = positionals[0] || options.sb3;
+    if (!sb3) throw new ScratchSkillError("ARGUMENT_REQUIRED", "import requires an SB3 path.");
+    result = await importProject({ sb3, directory: options.project, name: options.name });
+  } else if (command === "blocks") {
+    const action = positionals.shift();
+    const value = positionals.join(" ");
+    if (action === "search") result = blockSearch(value);
+    else if (action === "describe") result = blockDescribe(value);
+    else throw new ScratchSkillError("UNKNOWN_SUBCOMMAND", "blocks requires search or describe.", { action });
+  } else {
+    const loaded = await loadProject(projectPath());
+    if (command === "inspect") result = await inspectProject(loaded);
+    else if (command === "status") result = await getStatus(loaded);
+    else if (command === "build") result = await buildProject(loaded, { output: options.output });
+    else if (command === "validate") result = await validateProject(loaded, { sb3: options.sb3 });
+    else if (command === "roundtrip") result = await roundtripProject(loaded);
+    else if (command === "pull") result = await pullProject(loaded);
+    else if (command === "merge") result = await mergeProject(loaded);
+    else if (command === "resolve") {
+      const id = positionals[0];
+      if (!id) throw new ScratchSkillError("ARGUMENT_REQUIRED", "resolve requires a conflict ID.");
+      let value;
+      if (options.value !== undefined) {
+        try { value = JSON.parse(options.value); } catch (error) { throw new ScratchSkillError("INVALID_JSON_VALUE", "--value must contain valid JSON.", { cause: error.message }); }
+      }
+      result = await resolveConflict(loaded, { id, take: options.take, value });
+    }
+    else if (command === "export") result = await exportProject(loaded);
+    else if (command === "clean") result = await cleanProject(loaded);
+    else if (command === "diff") result = await diffProject(loaded);
+    else if (command === "target") {
+      const action = positionals.shift();
+      if (action === "list") result = await listTargets(loaded);
+      else if (action === "add") result = await addTarget(loaded, { name: options.name || positionals[0], stage: options.stage === true });
+      else if (action === "remove") result = await removeTarget(loaded, options.name || positionals[0]);
+      else throw new ScratchSkillError("UNKNOWN_SUBCOMMAND", "target supports list, add, and remove.", { action });
+    } else if (command === "asset") {
+      if (positionals.shift() !== "list") throw new ScratchSkillError("UNKNOWN_SUBCOMMAND", "asset currently supports list.");
+      result = await listAssets(loaded);
+    }
+    else if (command === "extension") {
+      const action = positionals.shift();
+      const file = positionals[0];
+      if (!file) throw new ScratchSkillError("ARGUMENT_REQUIRED", "extension inspect/register requires a project-relative file path.");
+      if (action === "inspect") result = await extensionInspect(loaded, file);
+      else if (action === "register") result = await extensionRegister(loaded, file);
+      else throw new ScratchSkillError("UNKNOWN_SUBCOMMAND", "extension requires inspect or register.", { action });
+    } else if (command === "serve") {
+      const { createHarnessServer } = await import("../src/runtime/harness.js");
+      const harness = await createHarnessServer({ sb3: options.sb3 || loaded.paths.candidate, host: options.host || "127.0.0.1", port: Number(options.port) || 0 });
+      result = { url: harness.url, message: "Harness is running. Press Ctrl+C to stop it." };
+      if (!json) print(result); else print(result);
+      const shutdown = async () => { await harness.close(); process.exit(0); };
+      process.on("SIGINT", shutdown); process.on("SIGTERM", shutdown);
+      await new Promise(() => {});
+    } else if (command === "diagnostics") result = await diagnosticsProject(loaded);
+    else if (command === "performance") result = await performanceProject(loaded);
+    else if (command === "run") result = await runProject(loaded, { waitMs: options.wait });
+    else if (command === "test") result = await testProject(loaded, { file: options.file });
+    else throw new ScratchSkillError("UNKNOWN_COMMAND", `Unknown command: ${command}`, { command });
+  }
+  print(result);
+} catch (error) {
+  const known = error instanceof ScratchSkillError;
+  const payload = { ok: false, command: command || null, error: { code: known ? error.code : "UNEXPECTED_ERROR", message: error.message, details: known ? error.details : {}, ...(options.debug ? { stack: error.stack } : {}) } };
+  if (json) process.stderr.write(`${JSON.stringify(payload, null, 2)}\n`);
+  else {
+    process.stderr.write(`[${payload.error.code}] ${payload.error.message}\n`);
+    if (options.debug) process.stderr.write(`${error.stack}\n`);
+  }
+  process.exitCode = 1;
+}

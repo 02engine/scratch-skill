@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://scratch-skill.local/schema/project-v1.json",
+  "title": "scratch-skill project",
+  "type": "object",
+  "required": ["format", "name", "projectId", "paths"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "format": { "const": "scratch-skill-project/v1" },
+    "name": { "type": "string", "minLength": 1 },
+    "projectId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+    "paths": {
+      "type": "object",
+      "required": ["source", "assets", "tests", "build", "sync", "inputSb3", "outputSb3"],
+      "properties": {
+        "source": { "type": "string", "minLength": 1 },
+        "assets": { "type": "string", "minLength": 1 },
+        "extensions": { "type": "string", "default": "extensions" },
+        "tests": { "type": "string", "minLength": 1 },
+        "build": { "type": "string", "minLength": 1 },
+        "sync": { "type": "string", "minLength": 1 },
+        "inputSb3": { "type": "string", "minLength": 1 },
+        "outputSb3": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    },
+    "targets": {
+      "type": "object",
+      "properties": {
+        "stage": { "type": "string", "default": "stage" },
+        "spritesRoot": { "type": "string", "default": "sprites" }
+      },
+      "additionalProperties": false
+    },
+    "runtime": {
+      "type": "object",
+      "properties": {
+        "adapter": { "enum": ["builtin", "02engine", "turbowarp", "gandi"] },
+        "editorUrl": { "type": "string" },
+        "stageWidth": { "type": "integer", "minimum": 1 },
+        "stageHeight": { "type": "integer", "minimum": 1 },
+        "framerate": { "type": "integer", "minimum": 1, "maximum": 240 },
+        "turboMode": { "type": "boolean" }
+      },
+      "additionalProperties": true
+    },
+    "compatibility": {
+      "type": "object",
+      "properties": {
+        "profiles": {
+          "type": "array",
+          "items": { "enum": ["scratch3", "turbowarp", "02engine", "gandi"] },
+          "uniqueItems": true
+        },
+        "strict": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "sync": {
+      "type": "object",
+      "properties": {
+        "mode": { "enum": ["three-way"] },
+        "preserveBlockIds": { "type": "boolean" },
+        "preserveWorkspacePositions": { "type": "boolean" },
+        "onConflict": { "enum": ["report"] }
+      },
+      "additionalProperties": false
+    },
+    "build": {
+      "type": "object",
+      "properties": {
+        "candidate": { "type": "string", "minLength": 1 },
+        "deterministicIds": { "type": "boolean" },
+        "embedLocalExtensions": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "projectMetadata": { "type": "object" }
+  },
+  "additionalProperties": false
+}
