@@ -2,6 +2,7 @@ import catalog from "./scratch-blocks.json" with { type: "json" };
 import { setGetBlockInfoTool } from "./converter.js";
 
 const blockByOpcode = new Map();
+const dynamicOpcodes = new Set();
 
 const visit = value => {
   if (!value || typeof value !== "object") return;
@@ -13,6 +14,31 @@ const visit = value => {
   Object.values(value).forEach(visit);
 };
 visit(catalog);
+
+export const setProjectExtensionInfos = infos => {
+  for (const opcode of dynamicOpcodes) blockByOpcode.delete(opcode);
+  dynamicOpcodes.clear();
+  for (const info of infos || []) {
+    for (const block of info?.blocks || []) {
+      const entry = {
+        opcode: block.fullOpcode,
+        blockType: String(block.blockType || "command").toUpperCase(),
+        text: block.text || block.opcode,
+        arguments: Object.fromEntries(Object.entries(block.arguments || {}).map(([name, spec]) => [name, {
+          type: String(spec.type || "string").toUpperCase(),
+          ...(spec.menu ? { menu: spec.menu } : {}),
+          ...(Object.prototype.hasOwnProperty.call(spec, "defaultValue") ? { defaultValue: spec.defaultValue } : {})
+        }])),
+        branchCount: block.branchCount || 0,
+        extensionId: info.id,
+        dslSignature: block.dslSignature,
+        example: block.example
+      };
+      blockByOpcode.set(entry.opcode, entry);
+      dynamicOpcodes.add(entry.opcode);
+    }
+  }
+};
 
 const normalizeType = value => String(value || "string").toLowerCase();
 
@@ -31,6 +57,7 @@ export const getBlockInfo = opcode => {
   }
   const text = String(entry.text || "");
   const substacks = [];
+  for (let index = 0; index < Number(entry.branchCount || 0); index += 1) substacks.push(index === 0 ? "SUBSTACK" : `SUBSTACK${index + 1}`);
   if (text.includes("then") || opcode === "control_repeat" || opcode === "control_forever" || opcode === "control_repeat_until" || opcode === "control_while" || opcode === "control_for_each") substacks.push("SUBSTACK");
   if (opcode === "control_if_else") substacks.push("SUBSTACK2");
   return {
@@ -40,9 +67,11 @@ export const getBlockInfo = opcode => {
     blockType: normalizeType(entry.blockType),
     fields,
     inputs,
-    substacks,
+    substacks: [...new Set(substacks)],
     text,
-    extensionId: opcode.includes("_") ? opcode.split("_")[0] : null,
+    extensionId: entry.extensionId || (opcode.includes("_") ? opcode.split("_")[0] : null),
+    dslSignature: entry.dslSignature || null,
+    example: entry.example || null,
     raw: entry
   };
 };

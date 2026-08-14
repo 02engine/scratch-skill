@@ -1,7 +1,8 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { jsToJsonWithComments, jsonToJs } from "../vendor/converter.js";
-import "../vendor/catalog.js";
+import { setProjectExtensionInfos } from "../vendor/catalog.js";
+import { listExtensions } from "../extensions/registry.js";
 import { deserializeBlocks, extensionIdsFromBlocks, serializeBlocks } from "../sb3/blocks.js";
 import { md5, pathExists, readJson, slugify, stableId, walkFiles, writeJson } from "./util.js";
 import { ScratchSkillError } from "./errors.js";
@@ -197,6 +198,8 @@ const buildAssets = async (root, entries) => {
 };
 
 export const sourceToProjectJson = async ({ root, paths, config }) => {
+  const extensions = await listExtensions({ root, paths }, { includeAvailable: false });
+  setProjectExtensionInfos(extensions.installed.map(item => item.info).filter(Boolean));
   const projectMeta = await readJson(paths.projectMeta);
   const sourceTargets = [];
   const stageDir = path.join(paths.source, config.targets?.stage || "stage");

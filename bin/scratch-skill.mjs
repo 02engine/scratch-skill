@@ -5,7 +5,7 @@ import { ScratchSkillError } from "../src/project/errors.js";
 import {
   blockDescribe, blockSearch, buildProject, cleanProject, diffProject, exportProject, extensionInspect, extensionRegister, getStatus, listAssets, listTargets,
   addTarget, diagnosticsProject, importProject, initProject, inspectProject, mergeProject, performanceProject, pullProject, removeTarget, resolveConflict,
-  roundtripProject, runProject, testProject, validateProject
+  roundtripProject, runProject, testProject, validateProject, extensionAdd, extensionBlocks, extensionDocs, extensionList, extensionRemove, extensionSearch, extensionSources
 } from "../src/commands/core.js";
 
 const argv = process.argv.slice(2);
@@ -27,6 +27,7 @@ const help = `scratch-skill <command> [options]
 Project:  init, import, inspect, status, clean
 Build:    build, validate, roundtrip, export
 Catalog:  blocks search <query>, blocks describe <opcode>
+Extension: extension sources|list|search|add|remove|inspect|docs|blocks
 
 Common options:
   --project <path>   Project directory or scratch.project.json
@@ -40,6 +41,17 @@ const print = result => {
 };
 
 const projectPath = () => options.project || process.cwd();
+const optionalProject = async () => {
+  try { return await loadProject(projectPath()); }
+  catch (error) {
+    if (error instanceof ScratchSkillError && error.code === "PROJECT_NOT_FOUND") return null;
+    throw error;
+  }
+};
+const requireArgument = (value, message) => {
+  if (!value) throw new ScratchSkillError("ARGUMENT_REQUIRED", message);
+  return value;
+};
 
 try {
   let result;
@@ -52,9 +64,13 @@ try {
   } else if (command === "blocks") {
     const action = positionals.shift();
     const value = positionals.join(" ");
-    if (action === "search") result = blockSearch(value);
-    else if (action === "describe") result = blockDescribe(value);
+    const loaded = await optionalProject();
+    if (action === "search") result = await blockSearch(value, loaded);
+    else if (action === "describe") result = await blockDescribe(value, loaded);
     else throw new ScratchSkillError("UNKNOWN_SUBCOMMAND", "blocks requires search or describe.", { action });
+  } else if (command === "extension" && positionals[0] === "sources") {
+    positionals.shift();
+    result = extensionSources();
   } else {
     const loaded = await loadProject(projectPath());
     if (command === "inspect") result = await inspectProject(loaded);
@@ -88,11 +104,17 @@ try {
     }
     else if (command === "extension") {
       const action = positionals.shift();
-      const file = positionals[0];
-      if (!file) throw new ScratchSkillError("ARGUMENT_REQUIRED", "extension inspect/register requires a project-relative file path.");
-      if (action === "inspect") result = await extensionInspect(loaded, file);
-      else if (action === "register") result = await extensionRegister(loaded, file);
-      else throw new ScratchSkillError("UNKNOWN_SUBCOMMAND", "extension requires inspect or register.", { action });
+      const value = positionals.shift();
+      if (action === "sources") result = extensionSources();
+      else if (action === "list") result = await extensionList(loaded, { includeAvailable: options.available !== "false" });
+      else if (action === "search") result = await extensionSearch(loaded, [value, ...positionals].filter(Boolean).join(" "), { source: options.source || "builtin", timeoutMs: Number(options.timeout) || undefined });
+      else if (action === "add") result = await extensionAdd(loaded, requireArgument(value, "extension add requires an id, file, or URL."), { source: options.source || null, name: options.name || null, timeoutMs: Number(options.timeout) || undefined });
+      else if (action === "remove") result = await extensionRemove(loaded, requireArgument(value, "extension remove requires an installed extension id."));
+      else if (action === "inspect") result = await extensionInspect(loaded, requireArgument(value, "extension inspect requires an extension id, file, or URL."), { timeoutMs: Number(options.timeout) || undefined });
+      else if (action === "register") result = await extensionRegister(loaded, requireArgument(value, "extension register requires a local JavaScript file."), { name: options.name || null });
+      else if (action === "docs") result = await extensionDocs(loaded, requireArgument(value, "extension docs requires an extension id."), positionals[0] || options.opcode || null);
+      else if (action === "blocks") result = await extensionBlocks(loaded, requireArgument(value, "extension blocks requires an extension id."));
+      else throw new ScratchSkillError("UNKNOWN_SUBCOMMAND", "extension requires sources, list, search, add, remove, inspect, register, docs, or blocks.", { action });
     } else if (command === "serve") {
       const { createHarnessServer } = await import("../src/runtime/harness.js");
       const harness = await createHarnessServer({ sb3: options.sb3 || loaded.paths.candidate, host: options.host || "127.0.0.1", port: Number(options.port) || 0 });

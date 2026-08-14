@@ -11,9 +11,12 @@ import { atomicWrite, copyDirectory, pathExists, readJson, removeInside, slugify
 import { readSb3, writeSb3 } from "../sb3/archive.js";
 import { getStatus, readBaseProject, saveBaseline, statePaths } from "../sync/state.js";
 import { mergeProjects } from "../sync/merge.js";
-import { describeBlock, searchBlocks } from "../vendor/catalog.js";
+import { describeBlock, searchBlocks, setProjectExtensionInfos } from "../vendor/catalog.js";
 import { validateProjectJson, validateSourceAssets, validateZipAssets } from "../validation/project.js";
-import { inspectExtension, registerExtension } from "../extensions/registry.js";
+import {
+  addExtension, extensionBlocks as getExtensionBlocks, extensionDocs as getExtensionDocs, extensionSources as getExtensionSources,
+  inspectExtension, listExtensions, registerExtension, removeExtension, searchExtensions
+} from "../extensions/registry.js";
 import { createOptionalVm } from "../runtime/vm-adapter.js";
 import { runRuntimeTests } from "../runtime/test-runner.js";
 
@@ -327,8 +330,30 @@ export const resolveConflict = async (loaded, { id, take, value }) => {
   return { id, path: conflict.path, resolution: resolutions[conflict.path], next: "run merge again" };
 };
 
-export const blockSearch = query => searchBlocks(query).map(item => ({ opcode: item.opcode, text: item.text, blockType: item.blockType }));
-export const blockDescribe = opcode => describeBlock(opcode);
-export const extensionInspect = (loaded, file) => inspectExtension(loaded.root, file);
-export const extensionRegister = (loaded, file) => registerExtension(loaded.root, file);
+const loadExtensionCatalog = async loaded => {
+  if (!loaded) {
+    setProjectExtensionInfos([]);
+    return;
+  }
+  const extensions = await listExtensions(loaded, { includeAvailable: false });
+  setProjectExtensionInfos(extensions.installed.map(item => item.info).filter(Boolean));
+};
+
+export const blockSearch = async (query, loaded = null) => {
+  await loadExtensionCatalog(loaded);
+  return searchBlocks(query).map(item => ({ opcode: item.opcode, text: item.text, blockType: item.blockType }));
+};
+export const blockDescribe = async (opcode, loaded = null) => {
+  await loadExtensionCatalog(loaded);
+  return describeBlock(opcode);
+};
+export const extensionInspect = (loaded, candidate, options) => inspectExtension(loaded, candidate, options);
+export const extensionRegister = (loaded, candidate, options) => registerExtension(loaded, candidate, options);
+export const extensionAdd = (loaded, candidate, options) => addExtension(loaded, candidate, options);
+export const extensionRemove = (loaded, id) => removeExtension(loaded, id);
+export const extensionList = (loaded, options) => listExtensions(loaded, options);
+export const extensionSearch = (loaded, query, options) => searchExtensions(loaded, query, options);
+export const extensionDocs = (loaded, id, opcode) => getExtensionDocs(loaded, id, opcode);
+export const extensionBlocks = (loaded, id) => getExtensionBlocks(loaded, id);
+export const extensionSources = () => getExtensionSources();
 export { getStatus };

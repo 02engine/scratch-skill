@@ -24,12 +24,14 @@ Treat every Scratch work as a project directory containing `scratch.project.json
 - Stop and report structured conflicts when the same semantic field changed in source and SB3.
 - Write candidates under the configured build directory before replacing formal outputs.
 - Read [project-format.md](references/project-format.md) when changing project structure, [scratch-dsl.md](references/scratch-dsl.md) when writing scripts, and [sync-protocol.md](references/sync-protocol.md) for pull or merge work.
+- Read [extensions.md](references/extensions.md) before adding or editing extension blocks. Query docs statically before writing DSL; never execute an untrusted extension merely to discover its block definitions.
+- Read [testing.md](references/testing.md) for runtime tests, browser QA, compatibility checks, or performance work. Read [commands.md](references/commands.md) for complete CLI syntax.
 
 ## Commands
 
 Run `node <skill-root>/bin/scratch-skill.mjs <command>` if the package binary is not linked. Prefer `--json` for machine-readable results.
 
-Core commands: `init`, `import`, `inspect`, `status`, `pull`, `merge`, `resolve`, `diff`, `build`, `validate`, `roundtrip`, `export`, `clean`, `target list/add/remove`, `asset list`, `blocks search`, `blocks describe`, `extension inspect/register`, `serve`, `run`, `test`, `diagnostics`, and `performance`.
+Core commands: `init`, `import`, `inspect`, `status`, `pull`, `merge`, `resolve`, `diff`, `build`, `validate`, `roundtrip`, `export`, `clean`, `target list/add/remove`, `asset list`, `blocks search/describe`, `extension sources/list/search/add/remove/inspect/docs/blocks`, `serve`, `run`, `test`, `diagnostics`, and `performance`.
 
 `serve` starts the bundled structural Runtime Harness. It is intentionally independent from Scratch VM: use it for project structure, assets, validation, and browser diagnostics. Configure an optional external VM/editor adapter only when the target runtime itself must execute the project.
 
