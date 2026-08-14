@@ -28,6 +28,7 @@ Project:  init, import, inspect, status, clean
 Build:    build, validate, roundtrip, export
 Catalog:  blocks search <query>, blocks describe <opcode>
 Extension: extension sources|list|search|add|remove|inspect|docs|blocks
+Runtime:   run|serve [--open] [--editor-url <url>]   (02Engine embed debugger)
 
 Common options:
   --project <path>   Project directory or scratch.project.json
@@ -117,15 +118,39 @@ try {
       else throw new ScratchSkillError("UNKNOWN_SUBCOMMAND", "extension requires sources, list, search, add, remove, inspect, register, docs, or blocks.", { action });
     } else if (command === "serve") {
       const { createHarnessServer } = await import("../src/runtime/harness.js");
-      const harness = await createHarnessServer({ sb3: options.sb3 || loaded.paths.candidate, host: options.host || "127.0.0.1", port: Number(options.port) || 0 });
-      result = { url: harness.url, message: "Harness is running. Press Ctrl+C to stop it." };
+      const candidate = options.sb3 || (await buildProject(loaded)).file;
+      const serveAdapter = options.adapter && options.adapter !== "builtin" ? options.adapter : "02engine";
+      const configuredEditorUrl = loaded.config.runtime?.editorUrl;
+      const serveEditorUrl = options.editorUrl || options["editor-url"] || (serveAdapter === "gandi" && configuredEditorUrl === "http://127.0.0.1:8601/" ? undefined : configuredEditorUrl);
+      const harness = await createHarnessServer({ sb3: candidate, adapter: serveAdapter, editorUrl: serveEditorUrl, host: options.host || "127.0.0.1", port: Number(options.port) || 0 });
+      result = { mode: "external", adapter: harness.adapter || options.adapter || loaded.config.runtime?.adapter || "02engine", debugUrl: harness.debugUrl || harness.url, embedUrl: harness.embedUrl, projectUrl: harness.projectUrl, metadataUrl: harness.metadataUrl, message: "Mini Embed Debugger is running. Press Ctrl+C to stop it." };
       if (!json) print(result); else print(result);
       const shutdown = async () => { await harness.close(); process.exit(0); };
       process.on("SIGINT", shutdown); process.on("SIGTERM", shutdown);
       await new Promise(() => {});
     } else if (command === "diagnostics") result = await diagnosticsProject(loaded);
     else if (command === "performance") result = await performanceProject(loaded);
-    else if (command === "run") result = await runProject(loaded, { waitMs: options.wait });
+    else if (command === "run") {
+      result = await runProject(loaded, {
+        waitMs: options.wait,
+        adapter: options.adapter || "02engine",
+        editorUrl: options.editorUrl || options["editor-url"],
+        open: options.open === true || options.open === "true",
+        host: options.host || "127.0.0.1",
+        port: Number(options.port) || 0
+      });
+      if (result.mode === "external") {
+        const close = result.close;
+        const server = result.server;
+        delete result.close;
+        delete result.server;
+        print(result);
+        const shutdown = async () => { await close(); process.exit(0); };
+        process.on("SIGINT", shutdown);
+        process.on("SIGTERM", shutdown);
+        await new Promise(() => server.on("close", () => process.exit(0)));
+      }
+    }
     else if (command === "test") result = await testProject(loaded, { file: options.file });
     else throw new ScratchSkillError("UNKNOWN_COMMAND", `Unknown command: ${command}`, { command });
   }

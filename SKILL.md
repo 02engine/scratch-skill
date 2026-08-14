@@ -33,9 +33,9 @@ Run `node <skill-root>/bin/scratch-skill.mjs <command>` if the package binary is
 
 Core commands: `init`, `import`, `inspect`, `status`, `pull`, `merge`, `resolve`, `diff`, `build`, `validate`, `roundtrip`, `export`, `clean`, `target list/add/remove`, `asset list`, `blocks search/describe`, `extension sources/list/search/add/remove/inspect/docs/blocks`, `serve`, `run`, `test`, `diagnostics`, and `performance`.
 
-`serve` starts the bundled structural Runtime Harness. It is intentionally independent from Scratch VM: use it for project structure, assets, validation, and browser diagnostics. Configure an optional external VM/editor adapter only when the target runtime itself must execute the project.
+`serve` and `run` start the bundled Mini Embed Debugger with 02Engine by default. It serves the candidate SB3 locally and embeds the external `embed.html`, so Worker/Canvas/extension projects execute in their native runtime. The debugger also shows structural metadata and provides reload, raw-embed, copy-link, and SB3-download controls. The lower-level runtime API can target another external editor explicitly; the normal CLI path stays on 02Engine. Configure `runtime.editorUrl` or `--editor-url` when the local 02Engine address differs.
 
-For browser/editor validation, use the harness URL with a browser automation tool or an existing 02Engine/TurboWarp/Gandi adapter. The core Skill does not require a GUI checkout: `serve` provides deterministic project diagnostics, while `run` and `test` use the optional VM adapter when installed. Keep GUI-specific launch, click, drag, keyboard, screenshot, and FPS drivers outside the core package and register them as project adapters when available.
+For browser/editor validation, open the `debugUrl` printed by `run` or `serve` with a browser automation tool. The core Skill does not require a GUI checkout: the Mini Embed Debugger provides deterministic project diagnostics alongside native editor execution. Keep GUI-specific click, drag, keyboard, screenshot, and FPS drivers outside the core package and register them as project adapters when available.
 
 When `scratch-vm` is installed as the optional dependency, use `src/runtime/vm-adapter.js` for green-flag/broadcast/variable smoke tests. Its absence is a supported offline mode, not a failure of the compiler.
 

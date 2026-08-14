@@ -62,12 +62,12 @@ All extension commands except `sources` require `--project`. See [extensions.md]
 ## Runtime
 
 ```text
-serve [--sb3 <file>] [--host 127.0.0.1] [--port <port>]
-run [--wait <ms>]
+serve [--sb3 <file>] [--editor-url <url>] [--host 127.0.0.1] [--port <port>]
+run [--open] [--editor-url <url>] [--host 127.0.0.1] [--port <port>] [--wait <ms>]
 test [--file <test.json>]
 ```
 
-`serve` hosts structural diagnostics and keeps running until interrupted. `run` and `test` use the configured runtime adapter. The built-in Scratch VM adapter is optional; editor-specific behavior requires a suitable external adapter.
+`run` and `serve` use the real 02Engine runtime by default. They build or serve the candidate SB3 with CORS and keep a local Mini Embed Debugger alive until Ctrl+C. The output includes `debugUrl` (open this in a browser), `embedUrl` (the raw runtime page), `projectUrl`, `metadataUrl`, and the adapter. The debugger embeds the real `embed.html`, shows project/target/block/extension metadata, supports reload/green-flag restart, opening the raw embed, copying its URL, and downloading the SB3. `--open` opens `debugUrl`. The lower-level API still accepts an explicit external adapter when needed; the CLI's normal path remains 02Engine. `test` remains deterministic and uses the configured VM adapter.
 
 ## Output And Errors
 

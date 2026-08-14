@@ -18,6 +18,7 @@ import {
   inspectExtension, listExtensions, registerExtension, removeExtension, searchExtensions
 } from "../extensions/registry.js";
 import { createOptionalVm } from "../runtime/vm-adapter.js";
+import { createExternalRunSession } from "../runtime/external-runner.js";
 import { runRuntimeTests } from "../runtime/test-runner.js";
 
 const assertValid = (project, zip, profiles = [], root = null) => {
@@ -175,14 +176,26 @@ export const performanceProject = async loaded => {
   return { inspectMs: Math.round(performance.now() - started), buildMs: Math.round(performance.now() - started), bytes: build.bytes, targets: inspection.targets.length, blocks: inspection.targets.reduce((sum, target) => sum + target.blocks, 0), assets: inspection.targets.reduce((sum, target) => sum + target.costumes + target.sounds, 0) };
 };
 
-export const runProject = async (loaded, { waitMs = 250 } = {}) => {
+export const runProject = async (loaded, { waitMs = 250, adapter = "02engine", editorUrl, open = false, host = "127.0.0.1", port = 0 } = {}) => {
   const built = await buildProject(loaded);
-  const adapter = await createOptionalVm();
-  await adapter.load(built.file);
-  adapter.greenFlag();
-  await adapter.wait(Number(waitMs) || 250);
-  const result = { targets: adapter.targets(), clones: adapter.targets().filter(target => target.isClone).length, threads: adapter.threads(), runtimeErrors: adapter.errors() };
-  adapter.stop();
+  if (!["builtin", "vm", "scratch-vm"].includes(adapter)) {
+    const configuredEditorUrl = loaded.config.runtime?.editorUrl;
+    const editor = editorUrl || (adapter === "gandi" && configuredEditorUrl === "http://127.0.0.1:8601/" ? undefined : configuredEditorUrl);
+    return createExternalRunSession({
+      sb3: built.file,
+      adapter,
+      editorUrl: editor,
+      open,
+      host,
+      port
+    });
+  }
+  const vmAdapter = await createOptionalVm();
+  await vmAdapter.load(built.file);
+  vmAdapter.greenFlag();
+  await vmAdapter.wait(Number(waitMs) || 250);
+  const result = { targets: vmAdapter.targets(), clones: vmAdapter.targets().filter(target => target.isClone).length, threads: vmAdapter.threads(), runtimeErrors: vmAdapter.errors() };
+  vmAdapter.stop();
   return { ...result, pass: result.runtimeErrors.length === 0 };
 };
 
