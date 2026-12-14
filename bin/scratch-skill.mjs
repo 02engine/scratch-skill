@@ -26,6 +26,8 @@ const help = `scratch-skill <command> [options]
 
 Project:  init, import, inspect, status, clean
 Build:    build, validate, roundtrip, export
+Gandi:    gandi convert [input.sb3 | --project <dir>] [--map <file.json>] [--dry-run] [--output <new.sb3>]
+          gandi verify <converted.sb3> [--map <file.json>]
 Catalog:  blocks search <query>, blocks describe <opcode>
 Extension: extension sources|list|search|add|remove|inspect|docs|blocks
 Runtime:   run|serve [--open] [--editor-url <url>]   (02Engine embed debugger)
@@ -57,6 +59,10 @@ const requireArgument = (value, message) => {
 try {
   let result;
   if (!command || command === "help" || options.help) result = help;
+  else if (command === "gandi") {
+    const { gandiCommand } = await import("../src/commands/gandi.js");
+    result = await gandiCommand(positionals, options);
+  }
   else if (command === "init") result = await initProject({ directory: positionals[0] || options.project, name: options.name });
   else if (command === "import") {
     const sb3 = positionals[0] || options.sb3;

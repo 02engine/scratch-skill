@@ -1,11 +1,15 @@
 ---
 name: scratch-skill
-description: Build, inspect, import, decompile, modify, synchronize, validate, run, and test Scratch SB3 projects through a source-first multi-file workflow. Use for creating or editing Scratch, TurboWarp, 02Engine, or Gandi projects; converting SB3 projects to editable Scratch DSL and back; preserving user edits made in graphical editors; managing sprites, assets, variables, lists, broadcasts, procedures, clones, and extensions; or diagnosing project structure and runtime behavior.
+description: Build, inspect, import, synchronize, validate, run and test Scratch projects. Convert 02Engine or TurboWarp SB3 to Gandi IDE (CCW, 共创世界) with extension mapping, procedure adaptation and SpinePro checks. Use for Scratch DSL round trips, editor changes, sprites, assets, variables, lists, broadcasts, procedures, clones, extensions and runtime diagnosis.
 ---
 
 # Scratch Skill
 
-Treat every Scratch work as a project directory containing `scratch.project.json`. Use the bundled `scratch-skill` CLI; do not edit SB3 ZIP internals by hand and do not require an adjacent Scratch GUI or VM checkout.
+Use the bundled `scratch-skill` CLI; do not edit SB3 ZIP internals by hand or require an adjacent GUI or VM checkout. Use a project directory containing `scratch.project.json` for authoring. A direct format conversion can start from an existing SB3.
+
+## 02Engine / TurboWarp to Gandi IDE (CCW)
+
+For Gandi conversion or a separate Gandi SB3, read [gandi.md](references/gandi.md) first. Use `gandi convert game.sb3 --dry-run --json` or `gandi convert --project <dir> --dry-run --json`. Inspect `result.ready`, missing extensions and Spine batch sites. Resolve blockers and repeat without `--dry-run` to a fresh output. Run `gandi verify <output.sb3> --json` and test in Gandi, including a native save/reopen. Report structural and runtime results separately. The normal `export` command does not convert platforms.
 
 ## Workflow
 

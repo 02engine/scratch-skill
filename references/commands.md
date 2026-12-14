@@ -21,6 +21,13 @@ Run `status` before changing an imported project. Follow its `recommendedAction`
 
 ## Build And Validation
 
+For a separate Gandi IDE release, follow [02Engine to Gandi](gandi.md). File mode works without a project directory.
+
+~~~text
+gandi convert [input.sb3 | --project <dir>] [--map <file.json>] [--output <new.sb3>] [--dry-run] --json
+gandi verify <converted.sb3> [--map <file.json>] --json
+~~~
+
 ```text
 build [--output <candidate.sb3>]            Compile source to a candidate.
 validate [--sb3 <file.sb3>]                Validate source or an SB3 candidate.
